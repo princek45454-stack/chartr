@@ -1,0 +1,312 @@
+// App.js
+import React from 'react';
+import { NavigationContainer } from '@react-navigation/native';
+import { createStackNavigator } from '@react-navigation/stack';
+import SearchScreen from './screens/SearchScreen';
+import ResultsScreen from './screens/ResultsScreen';
+import SeatSelectScreen from './screens/SeatSelectScreen';
+import ConfirmScreen from './screens/ConfirmScreen';
+import { StatusBar } from 'expo-status-bar';
+
+const Stack = createStackNavigator();
+
+export default function App() {
+  return (
+    <NavigationContainer>
+      <StatusBar style="dark" />
+      <Stack.Navigator initialRouteName="Search">
+        <Stack.Screen name="Search" component={SearchScreen} options={{ title: 'Bus Search' }} />
+        <Stack.Screen name="Results" component={ResultsScreen} options={{ title: 'Available Buses' }} />
+        <Stack.Screen name="Seats" component={SeatSelectScreen} options={{ title: 'Select Seats' }} />
+        <Stack.Screen name="Confirm" component={ConfirmScreen} options={{ title: 'Confirm Booking' }} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+// data/mockBuses.js
+export const buses = [
+  {
+    id: 'b1',
+    operator: 'Swift Travels',
+    from: 'Delhi',
+    to: 'Jaipur',
+    depart: '08:00',
+    arrive: '12:30',
+    duration: '4h 30m',
+    price: 599,
+    type: 'AC Seater',
+    seatsLayout: {
+      rows: 8,
+      cols: 4,
+      booked: [2,3,7,12,19], // seat indexes booked (1-based)
+    },
+  },
+  {
+    id: 'b2',
+    operator: 'Royal Express',
+    from: 'Delhi',
+    to: 'Jaipur',
+    depart: '10:30',
+    arrive: '15:00',
+    duration: '4h 30m',
+    price: 799,
+    type: 'AC Sleeper',
+    seatsLayout: {
+      rows: 10,
+      cols: 4,
+      booked: [1,4,5,20,25,30],
+    },
+  },
+  {
+    id: 'b3',
+    operator: 'CityLink',
+    from: 'Delhi',
+    to: 'Jaipur',
+    depart: '14:00',
+    arrive: '18:45',
+    duration: '4h 45m',
+    price: 499,
+    type: 'Non-AC Seater',
+    seatsLayout: {
+      rows: 7,
+      cols: 4,
+      booked: [6,8,9,14],
+    },
+  }
+];
+// components/BusCard.js
+import React from 'react';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+
+export default function BusCard({ bus, onPress }) {
+  return (
+    <TouchableOpacity style={styles.card} onPress={() => onPress(bus)}>
+      <View style={styles.row}>
+        <View>
+          <Text style={styles.operator}>{bus.operator}</Text>
+          <Text style={styles.route}>{bus.from} → {bus.to}</Text>
+        </View>
+        <View style={{alignItems:'flex-end'}}>
+          <Text style={styles.price}>₹{bus.price}</Text>
+          <Text style={styles.type}>{bus.type}</Text>
+        </View>
+      </View>
+      <View style={styles.row}>
+        <Text style={styles.time}>{bus.depart} - {bus.arrive}</Text>
+        <Text style={styles.duration}>{bus.duration}</Text>
+      </View>
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  card:{ backgroundColor:'#fff', padding:12, marginVertical:8, marginHorizontal:12, borderRadius:8, elevation:2 },
+  row:{ flexDirection:'row', justifyContent:'space-between', alignItems:'center' },
+  operator:{ fontWeight:'700', fontSize:16 },
+  route:{ color:'#444', marginTop:4 },
+  price:{ fontWeight:'700', fontSize:18 },
+  type:{ color:'#666' },
+  time:{ color:'#333', marginTop:8 },
+  duration:{ color:'#666' }
+});
+// components/Seat.js
+import React from 'react';
+import { TouchableOpacity, Text, StyleSheet } from 'react-native';
+
+export default function Seat({ index, status, onToggle }) {
+  // status: 'available' | 'booked' | 'selected'
+  const disabled = status === 'booked';
+  return (
+    <TouchableOpacity
+      disabled={disabled}
+      onPress={() => onToggle(index)}
+      style={[styles.seat, status === 'booked' ? styles.booked : status === 'selected' ? styles.selected : styles.available]}
+    >
+      <Text style={styles.text}>{index}</Text>
+    </TouchableOpacity>
+  );
+}
+
+const styles = StyleSheet.create({
+  seat:{
+    width:40, height:40, borderRadius:6, justifyContent:'center', alignItems:'center', margin:6,
+    borderWidth:1, borderColor:'#ddd'
+  },
+  available:{ backgroundColor:'#fff' },
+  booked:{ backgroundColor:'#eee', borderColor:'#bbb' },
+  selected:{ backgroundColor:'#4CAF50' },
+  text:{ color:'#000' }
+});
+// screens/SearchScreen.js
+import React, { useState } from 'react';
+import { View, Text, TextInput, Button, StyleSheet, Platform, TouchableOpacity } from 'react-native';
+import { buses } from '../data/mockBuses';
+
+export default function SearchScreen({ navigation }) {
+  const [from, setFrom] = useState('Delhi');
+  const [to, setTo] = useState('Jaipur');
+  const [date, setDate] = useState('');
+
+  function onSearch() {
+    // filter mock data simply by from/to
+    const results = buses.filter(b => b.from.toLowerCase() === from.trim().toLowerCase() && b.to.toLowerCase() === to.trim().toLowerCase());
+    navigation.navigate('Results', { results, search: { from, to, date }});
+  }
+
+  return (
+    <View style={styles.container}>
+      <Text style={styles.label}>From</Text>
+      <TextInput style={styles.input} value={from} onChangeText={setFrom} />
+      <Text style={styles.label}>To</Text>
+      <TextInput style={styles.input} value={to} onChangeText={setTo} />
+      <Text style={styles.label}>Date (optional)</Text>
+      <TextInput style={styles.input} value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" />
+      <View style={{marginTop:20}}>
+        <Button title="Search Buses" onPress={onSearch} />
+      </View>
+      <View style={{marginTop:12}}>
+        <TouchableOpacity onPress={() => {
+          // quick demo: swap
+          const tmp = from; setFrom(to); setTo(tmp);
+        }}>
+          <Text style={{color:'#007AFF'}}>Swap From/To</Text>
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container:{ flex:1, padding:16, backgroundColor:'#f7f7f7' },
+  label:{ marginTop:8, marginBottom:6, color:'#333' },
+  input:{ backgroundColor:'#fff', padding:12, borderRadius:6, borderWidth:1, borderColor:'#e0e0e0' }
+});
+// screens/ResultsScreen.js
+import React from 'react';
+import { View, Text, FlatList } from 'react-native';
+import BusCard from '../components/BusCard';
+
+export default function ResultsScreen({ route, navigation }) {
+  const { results = [], search } = route.params || {};
+
+  function onSelect(bus) {
+    navigation.navigate('Seats', { bus, search });
+  }
+
+  return (
+    <View style={{flex:1, backgroundColor:'#f2f2f2', paddingTop:8}}>
+      <View style={{paddingHorizontal:12, paddingVertical:8}}>
+        <Text style={{fontSize:16, fontWeight:'700'}}>Results for {search?.from} → {search?.to}</Text>
+      </View>
+      <FlatList
+        data={results}
+        keyExtractor={item => item.id}
+        renderItem={({item}) => <BusCard bus={item} onPress={onSelect} />}
+        ListEmptyComponent={<View style={{padding:16}}><Text>No buses found for this route.</Text></View>}
+      />
+    </View>
+  );
+}
+// screens/SeatSelectScreen.js
+import React, { useState, useMemo } from 'react';
+import { View, Text, ScrollView, Button, StyleSheet, Alert } from 'react-native';
+import Seat from '../components/Seat';
+
+export default function SeatSelectScreen({ route, navigation }) {
+  const { bus, search } = route.params;
+  const rows = bus.seatsLayout.rows;
+  const cols = bus.seatsLayout.cols;
+  const totalSeats = rows * cols;
+
+  // build seat statuses, 1..N
+  const initialStatus = useMemo(() => {
+    const arr = Array(totalSeats + 1).fill('available'); // index 0 unused
+    (bus.seatsLayout.booked || []).forEach(i => { if (i>=1 && i<=totalSeats) arr[i] = 'booked'; });
+    return arr;
+  }, [bus]);
+
+  const [status, setStatus] = useState(initialStatus);
+  const [selected, setSelected] = useState([]);
+
+  function toggleSeat(i) {
+    if (status[i] === 'booked') return;
+    const current = status[i];
+    const newStatus = [...status];
+    if (current === 'selected') {
+      newStatus[i] = 'available';
+      setStatus(newStatus);
+      setSelected(prev => prev.filter(x => x !== i));
+    } else {
+      newStatus[i] = 'selected';
+      setStatus(newStatus);
+      setSelected(prev => [...prev, i]);
+    }
+  }
+
+  function onProceed() {
+    if (selected.length === 0) {
+      Alert.alert('Select seats', 'Please select at least one seat.');
+      return;
+    }
+    const totalPrice = selected.length * bus.price;
+    navigation.navigate('Confirm', { bus, search, seats: selected, totalPrice });
+  }
+
+  return (
+    <View style={{flex:1}}>
+      <View style={{padding:12, backgroundColor:'#fff', borderBottomWidth:1, borderColor:'#eee'}}>
+        <Text style={{fontWeight:'700', fontSize:16}}>{bus.operator} — ₹{bus.price} per seat</Text>
+        <Text style={{color:'#666'}}>{bus.from} → {bus.to} • {bus.depart} • {bus.type}</Text>
+      </View>
+      <ScrollView contentContainerStyle={{padding:12}}>
+        <Text style={{marginBottom:8}}>Tap to select seats</Text>
+        <View style={{flexDirection:'row', flexWrap:'wrap', justifyContent:'flex-start'}}>
+          {
+            Array.from({length: totalSeats}, (_, idx) => {
+              const i = idx + 1;
+              return <Seat key={i} index={i} status={status[i]} onToggle={toggleSeat} />;
+            })
+          }
+        </View>
+        <View style={{marginTop:20}}>
+          <Text>Selected: {selected.join(', ') || 'None'}</Text>
+          <Text style={{marginTop:6}}>Total: ₹{selected.length * bus.price}</Text>
+        </View>
+        <View style={{marginTop:20}}>
+          <Button title="Proceed to Confirm" onPress={onProceed} />
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+// screens/ConfirmScreen.js
+import React from 'react';
+import { View, Text, Button, Alert } from 'react-native';
+
+export default function ConfirmScreen({ route, navigation }) {
+  const { bus, search, seats, totalPrice } = route.params;
+
+  function onPay() {
+    // mock payment success
+    Alert.alert('Payment Success', `Your booking is confirmed.\nSeats: ${seats.join(', ')}\nAmount: ₹${totalPrice}`, [
+      { text: 'OK', onPress: () => navigation.popToTop() }
+    ]);
+  }
+
+  return (
+    <View style={{flex:1, padding:16}}>
+      <Text style={{fontWeight:'700', fontSize:18}}>Booking Summary</Text>
+      <View style={{marginTop:12}}>
+        <Text>Operator: {bus.operator}</Text>
+        <Text>Route: {bus.from} → {bus.to}</Text>
+        <Text>Timing: {bus.depart} - {bus.arrive}</Text>
+        <Text>Seats: {seats.join(', ')}</Text>
+        <Text>Price per seat: ₹{bus.price}</Text>
+        <Text style={{marginTop:8, fontWeight:'700'}}>Total: ₹{totalPrice}</Text>
+      </View>
+      <View style={{marginTop:20}}>
+        <Button title={`Pay ₹${totalPrice}`} onPress={onPay} />
+      </View>
+    </View>
+  );
+}
